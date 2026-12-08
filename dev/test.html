@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meety test page</title>
+<style>
+    body {
+        margin: 0;
+        padding: 56px 24px 24px;
+        background: #202124;
+        color: #e8eaed;
+        font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .controls button {
+        background: #3c4043;
+        color: inherit;
+        border: 0;
+        border-radius: 6px;
+        padding: 6px 12px;
+        font: inherit;
+        cursor: pointer;
+    }
+    .controls button:hover { background: #4d5155; }
+    .hint { color: #9aa0a6; margin: 0 0 16px; }
+    #feeds { display: flex; flex-wrap: wrap; gap: 8px; }
+    /* Mirrors Meet's tile markup closely enough for findParticipantName(). */
+    .participant { position: relative; width: 240px; background: #000; border-radius: 8px; overflow: hidden; }
+    .participant video { display: block; width: 100%; }
+    .participant .name { position: absolute; left: 8px; bottom: 6px; font-size: 12px; }
+</style>
+</head>
+<body>
+    <div class="controls">
+        <button id="add-camera" type="button">+ Camera</button>
+        <button id="add-portrait" type="button">+ Portrait camera</button>
+        <button id="add-screen" type="button">+ Screenshare</button>
+        <button id="add-webcam" type="button">+ My webcam (self-view)</button>
+        <button id="remove-last" type="button">Remove last</button>
+        <button id="remove-all" type="button">Remove all</button>
+    </div>
+    <p class="hint">A stand-in for a Meet call. Add feeds, then use the Pop Out Canvas button at the top.</p>
+    <div id="feeds"></div>
+
+    <script type="module" src="test.js"></script>
+    <!-- The real extension bundle, rebuilt by the watcher. -->
+    <script src="/content.js"></script>
+</body>
+</html>

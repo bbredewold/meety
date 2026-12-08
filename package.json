@@ -9,7 +9,8 @@
     "dev:chrome": "node build.mjs && (node build.mjs --watch & web-ext run --target chromium)",
     "lint": "node build.mjs && web-ext lint",
     "package": "node build.mjs && web-ext build --overwrite-dest",
-    "sign": "node build.mjs && node --env-file=.env node_modules/web-ext/bin/web-ext.js sign"
+    "sign": "node build.mjs && node --env-file=.env node_modules/web-ext/bin/web-ext.js sign",
+    "test-page": "node build.mjs && (node build.mjs --watch & node dev/serve.mjs)"
   },
   "dependencies": {
     "interactjs": "1.10.27"

@@ -9,7 +9,10 @@ npm install
 npm run dev          # build, watch, and open Meet in a temporary Firefox profile
 npm run dev:chrome   # same, in Chromium
 npm run lint         # web-ext lint on the built extension
+npm run test-page    # fake Meet call with dummy feeds on http://localhost:8642
 ```
+
+The test page (`dev/`) plays generated feeds in `<video>` elements, the way Meet does, and loads the built `content.js` directly, so you don't need a Meet call or the installed extension. It can add cameras, a portrait camera, a screenshare and your real webcam (for self-view), and remove feeds to test tiles leaving. The bundle rebuilds on save; reload the page to pick it up.
 
 The extension is built into `dist/extension` and is never committed.
 
