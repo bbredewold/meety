@@ -36,16 +36,29 @@ function participantElement(name, stream) {
     return el;
 }
 
+/**
+ * Drives all feeds from one clock that runs in a Web Worker. When the canvas
+ * popout goes fullscreen, this tab ends up hidden, and browsers then slow its
+ * timers and requestAnimationFrame down to about once a second. Timers in a
+ * worker keep their pace, and so do the messages they post back.
+ */
+const frameCallbacks = new Set();
+const clockUrl = URL.createObjectURL(
+    new Blob([`setInterval(() => postMessage(0), ${1000 / FPS});`], { type: 'text/javascript' }),
+);
+new Worker(clockUrl).addEventListener('message', () => {
+    for (const callback of frameCallbacks) callback();
+});
+
 /** A moving, labelled test pattern, so frozen or swapped feeds are easy to spot. */
 function fakeStream(width, height, draw) {
     const canvas = Object.assign(document.createElement('canvas'), { width, height });
     const ctx = canvas.getContext('2d');
     const start = performance.now();
-    // setInterval rather than requestAnimationFrame: it keeps running while the
-    // canvas popout window has focus.
-    const timer = setInterval(() => draw(ctx, width, height, (performance.now() - start) / 1000), 1000 / FPS);
+    const drawFrame = () => draw(ctx, width, height, (performance.now() - start) / 1000);
+    frameCallbacks.add(drawFrame);
     draw(ctx, width, height, 0);
-    return { stream: canvas.captureStream(FPS), stop: () => clearInterval(timer) };
+    return { stream: canvas.captureStream(FPS), stop: () => frameCallbacks.delete(drawFrame) };
 }
 
 function drawCamera(name, color) {
