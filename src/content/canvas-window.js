@@ -3,6 +3,7 @@ import { CAMERA_ACCENTS, GRID_PADDING, POLL_INTERVAL_MS, SCREEN_ACCENT, SCREEN_P
 import { bindTileInteractions } from './interactions.js';
 import { gridLayout, stageLayout } from './layout.js';
 import { findMeetStreams } from './meet-streams.js';
+import { loadTheme, saveTheme, withTheme } from './theme.js';
 import { Tile } from './tile.js';
 
 const WINDOW_NAME = 'MeetyCanvas';
@@ -27,18 +28,20 @@ export class CanvasWindow {
 
     /** Opens the window, or returns null when the browser blocked the popup. */
     static open() {
-        const url = URL.createObjectURL(new Blob([canvasHtml], { type: 'text/html' }));
+        const theme = loadTheme();
+        const url = URL.createObjectURL(new Blob([withTheme(canvasHtml, theme)], { type: 'text/html' }));
         const win = window.open(url, WINDOW_NAME, WINDOW_FEATURES);
         if (!win) {
             URL.revokeObjectURL(url);
             alert('Popup blocked! Allow popups for meet.google.com to open the canvas.');
             return null;
         }
-        return new CanvasWindow(win, url);
+        return new CanvasWindow(win, url, theme);
     }
 
-    constructor(win, url) {
+    constructor(win, url, theme) {
         this.win = win;
+        this.theme = theme;
         win.addEventListener('load', () => {
             URL.revokeObjectURL(url);
             this.#init();
@@ -60,6 +63,8 @@ export class CanvasWindow {
         this.status = doc.getElementById('status');
         this.restoreButton = doc.getElementById('restore-btn');
         this.autoLayoutButton = doc.getElementById('auto-layout-btn');
+        this.themeButton = doc.getElementById('theme-btn');
+        this.#setTheme(this.theme);
 
         // Clicking any tile, also an older screenshare peeking out, brings it to the front.
         doc.addEventListener('mousedown', (event) => {
@@ -95,6 +100,10 @@ export class CanvasWindow {
         doc.getElementById('stage-layout-btn').addEventListener('click', () => {
             this.#setAutoLayout(false);
             this.#applyStage();
+        });
+        this.themeButton.addEventListener('click', () => {
+            this.#setTheme(this.theme === 'dark' ? 'light' : 'dark');
+            saveTheme(this.theme);
         });
 
         this.timer = setInterval(() => this.sync(), POLL_INTERVAL_MS);
@@ -178,6 +187,12 @@ export class CanvasWindow {
         this.autoLayout = enabled;
         this.autoLayoutButton.textContent = `Auto-Layout: ${enabled ? 'ON' : 'OFF'}`;
         this.autoLayoutButton.classList.toggle('is-active', enabled);
+    }
+
+    #setTheme(theme) {
+        this.theme = theme;
+        this.win.document.documentElement.dataset.theme = theme;
+        this.themeButton.textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
     }
 
     #bringToFront(tile) {

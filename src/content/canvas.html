@@ -5,6 +5,7 @@
 <title>Meety — Freeform Canvas</title>
 <style>
     :root {
+        color-scheme: dark;
         --bg-canvas: #141312;
         --bg-dot: #2A2825;
         --bg-card: #1E1D1B;
@@ -17,6 +18,40 @@
         --accent-amber: #F5A645;
         --accent-cobalt: #2F7CF6;
         --accent-coral: #F25C3B;
+
+        --bg-button: #282623;
+        --bg-overlay: rgba(20, 19, 18, 0.92);
+        --text-on-accent: #141312;
+        --text-on-hover: #fff;
+        --accent-mint-hover: #57be99;
+        --accent-amber-hover: #f7b563;
+        --video-bg: #0D0C0C;
+    }
+
+    /* Light theme: Sibi Design System V2 (zand ground, wit cards, ink lines,
+       hard black shadows). Text on coloured fills is ink, per the huisstijl. */
+    :root[data-theme="light"] {
+        color-scheme: light;
+        --bg-canvas: #f4ede2;      /* zand */
+        --bg-dot: #9aa0a7;         /* rand */
+        --bg-card: #ffffff;        /* wit */
+        --border-ink: #1f2225;     /* ink */
+        --shadow-hard: #000000;    /* zwart */
+        --text-primary: #1f2225;   /* ink */
+        --text-muted: #5c6478;     /* tekst-zacht */
+        --accent-violet: #a880eb;  /* lila */
+        --accent-mint: #70bfa3;    /* groen */
+        --accent-amber: #f8bd5e;   /* geel */
+        --accent-cobalt: #4286f5;  /* blauw */
+        --accent-coral: #ff6d3d;   /* oranje */
+
+        --bg-button: #ffffff;      /* wit */
+        --bg-overlay: #ffffff;     /* wit */
+        --text-on-accent: #1f2225; /* ink */
+        --text-on-hover: #1f2225;  /* ink */
+        --accent-mint-hover: #70bfa3;
+        --accent-amber-hover: #f8bd5e;
+        --video-bg: #1f2225;       /* ink */
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -70,7 +105,7 @@
     .controls { display: flex; align-items: center; gap: 6px; }
 
     .btn {
-        background: #282623;
+        background: var(--bg-button);
         color: var(--text-primary);
         border: 1.5px solid var(--border-ink);
         border-radius: 8px;
@@ -83,7 +118,7 @@
     }
     .btn:hover {
         background: var(--accent-cobalt);
-        color: #fff;
+        color: var(--text-on-hover);
         transform: translate(-1px, -1px);
         box-shadow: 3px 3px 0 var(--border-ink);
     }
@@ -93,19 +128,19 @@
     }
     .btn.is-active {
         background: var(--accent-mint);
-        color: #141312;
+        color: var(--text-on-accent);
     }
     .btn.is-active:hover {
-        background: #57be99;
-        color: #141312;
+        background: var(--accent-mint-hover);
+        color: var(--text-on-accent);
     }
     #restore-btn {
         background: var(--accent-amber);
-        color: #141312;
+        color: var(--text-on-accent);
     }
     #restore-btn:hover {
-        background: #f7b563;
-        color: #141312;
+        background: var(--accent-amber-hover);
+        color: var(--text-on-accent);
     }
 
     /* Tiles */
@@ -132,7 +167,7 @@
         width: 100%;
         height: 100%;
         object-fit: contain;
-        background: #0D0C0C;
+        background: var(--video-bg);
         pointer-events: none;
     }
 
@@ -152,7 +187,7 @@
     .tile:hover .tile-header { opacity: 1; }
     .tile-actions { display: flex; gap: 6px; pointer-events: auto; }
     .mini-btn {
-        background: rgba(20, 19, 18, 0.92);
+        background: var(--bg-overlay);
         color: var(--text-primary);
         border: 1.5px solid var(--border-ink);
         border-radius: 6px;
@@ -165,7 +200,7 @@
     }
     .mini-btn:hover {
         background: var(--tile-accent, var(--accent-mint));
-        color: #141312;
+        color: var(--text-on-accent);
         transform: translate(-1px, -1px);
     }
 
@@ -208,6 +243,7 @@
             <button id="auto-layout-btn" class="btn is-active" type="button">Auto-Layout: ON</button>
             <button id="auto-grid-btn" class="btn" type="button">Grid</button>
             <button id="stage-layout-btn" class="btn" type="button">Stage + Side</button>
+            <button id="theme-btn" class="btn" type="button">Light mode</button>
         </div>
     </div>
 </body>

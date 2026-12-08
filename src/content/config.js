@@ -11,5 +11,6 @@ export const SCREEN_PEEK_OFFSET = 22;
 
 export const DEFAULT_RATIO = 16 / 9;
 
-export const CAMERA_ACCENTS = ['#9B72EB', '#47A885', '#F5A645', '#2F7CF6', '#F25C3B'];
-export const SCREEN_ACCENT = '#2F7CF6';
+/** CSS variables from canvas.html, so tiles follow the light/dark theme. */
+export const CAMERA_ACCENTS = ['violet', 'mint', 'amber', 'cobalt', 'coral'].map((name) => `var(--accent-${name})`);
+export const SCREEN_ACCENT = 'var(--accent-cobalt)';
