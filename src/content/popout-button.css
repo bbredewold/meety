@@ -1,10 +1,12 @@
 #meety-popout-btn {
     position: fixed;
-    top: 0;
+    /* Starts above the viewport, so the offset shadow runs all the way up
+       to the top edge instead of leaving a gap in the top-right corner. */
+    top: -12px;
     left: 50%;
     transform: translateX(-50%);
     z-index: 2147483647;
-    padding: 5px 16px 6px;
+    padding: 17px 16px 6px;
     background-color: #1e1d1b;
     color: #f5f2ee;
     border: 2px solid #f5f2ee;
@@ -24,5 +26,5 @@
     opacity: 1;
     background-color: #2a2825;
     box-shadow: 4px 4px 0 #f25c3b;
-    padding: 7px 18px 8px;
+    padding: 19px 18px 8px;
 }
