@@ -2,14 +2,20 @@
   "name": "meety",
   "version": "3.4.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "start": "web-ext run --source-dir extension --start-url https://meet.google.com",
-    "start:chrome": "web-ext run --source-dir extension --target chromium --start-url https://meet.google.com",
-    "lint": "web-ext lint --source-dir extension",
-    "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest",
-    "sign": "web-ext sign --source-dir extension --artifacts-dir dist --channel unlisted"
+    "build": "node build.mjs",
+    "dev": "node build.mjs && (node build.mjs --watch & web-ext run)",
+    "dev:chrome": "node build.mjs && (node build.mjs --watch & web-ext run --target chromium)",
+    "lint": "node build.mjs && web-ext lint",
+    "package": "node build.mjs && web-ext build --overwrite-dest",
+    "sign": "node build.mjs && web-ext sign"
+  },
+  "dependencies": {
+    "interactjs": "1.10.27"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
     "web-ext": "^8.0.0"
   }
 }

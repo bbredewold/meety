@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meety — Freeform Canvas</title>
+<style>
+    :root {
+        --bg-canvas: #141312;
+        --bg-dot: #2A2825;
+        --bg-card: #1E1D1B;
+        --border-ink: #EAE6DF;
+        --shadow-hard: #080807;
+        --text-primary: #F5F2EE;
+        --text-muted: #B8B2A8;
+        --accent-violet: #9B72EB;
+        --accent-mint: #47A885;
+        --accent-amber: #F5A645;
+        --accent-cobalt: #2F7CF6;
+        --accent-coral: #F25C3B;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    [hidden] { display: none !important; }
+
+    body {
+        background: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+        user-select: none;
+    }
+
+    #canvas {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+        background-size: 24px 24px;
+    }
+
+    /* Toolbar */
+    #toolbar {
+        position: fixed;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--bg-card);
+        padding: 6px 14px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 2px solid var(--border-ink);
+        border-radius: 12px;
+        box-shadow: 4px 4px 0 var(--shadow-hard);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        z-index: 999999;
+        opacity: 0.45;
+        transition: opacity 0.2s ease, transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    #toolbar:hover {
+        opacity: 1;
+        box-shadow: 5px 5px 0 var(--accent-violet);
+    }
+    .controls { display: flex; align-items: center; gap: 6px; }
+
+    .btn {
+        background: #282623;
+        color: var(--text-primary);
+        border: 1.5px solid var(--border-ink);
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 2px 2px 0 var(--shadow-hard);
+        transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease, color 0.15s ease;
+    }
+    .btn:hover {
+        background: var(--accent-cobalt);
+        color: #fff;
+        transform: translate(-1px, -1px);
+        box-shadow: 3px 3px 0 var(--border-ink);
+    }
+    .btn:active {
+        transform: translate(1px, 1px);
+        box-shadow: 1px 1px 0 var(--shadow-hard);
+    }
+    .btn.is-active {
+        background: var(--accent-mint);
+        color: #141312;
+    }
+    .btn.is-active:hover {
+        background: #57be99;
+        color: #141312;
+    }
+    #restore-btn {
+        background: var(--accent-amber);
+        color: #141312;
+    }
+    #restore-btn:hover {
+        background: #f7b563;
+        color: #141312;
+    }
+
+    /* Tiles */
+    .tile {
+        position: absolute;
+        background: var(--bg-card);
+        border: 2px solid var(--border-ink);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 5px 5px 0 var(--shadow-hard);
+        touch-action: none;
+        cursor: grab;
+        transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .tile:hover {
+        box-shadow: 6px 6px 0 var(--tile-accent, var(--accent-violet));
+    }
+    .tile.is-interacting {
+        cursor: grabbing;
+        border-color: var(--tile-accent, var(--accent-coral));
+        box-shadow: 8px 8px 0 var(--tile-accent, var(--accent-coral));
+    }
+    video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #0D0C0C;
+        pointer-events: none;
+    }
+
+    /* Tile controls, shown on hover */
+    .tile-header {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        padding: 8px 10px;
+        background: linear-gradient(to bottom, rgba(20, 19, 18, 0.88), transparent);
+        display: flex;
+        justify-content: flex-end;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 5;
+        pointer-events: none;
+    }
+    .tile:hover .tile-header { opacity: 1; }
+    .tile-actions { display: flex; gap: 6px; pointer-events: auto; }
+    .mini-btn {
+        background: rgba(20, 19, 18, 0.92);
+        color: var(--text-primary);
+        border: 1.5px solid var(--border-ink);
+        border-radius: 6px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: 2px 2px 0 var(--shadow-hard);
+        transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .mini-btn:hover {
+        background: var(--tile-accent, var(--accent-mint));
+        color: #141312;
+        transform: translate(-1px, -1px);
+    }
+
+    /* Name tag */
+    .label {
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        background: var(--bg-card);
+        color: var(--text-primary);
+        border: 1.5px solid var(--border-ink);
+        border-radius: 8px;
+        padding: 3px 10px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: -0.1px;
+        box-shadow: 3px 3px 0 var(--tile-accent, var(--accent-violet));
+        pointer-events: none;
+        z-index: 4;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .label::before {
+        content: '';
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--tile-accent, var(--accent-violet));
+    }
+</style>
+</head>
+<body>
+    <div id="canvas"></div>
+    <div id="toolbar">
+        <span id="status">0 streams</span>
+        <div class="controls">
+            <button id="restore-btn" class="btn" type="button" hidden>Show hidden (0)</button>
+            <button id="auto-layout-btn" class="btn is-active" type="button">Auto-Layout: ON</button>
+            <button id="auto-grid-btn" class="btn" type="button">Grid</button>
+            <button id="stage-layout-btn" class="btn" type="button">Stage + Side</button>
+        </div>
+    </div>
+</body>
+</html>

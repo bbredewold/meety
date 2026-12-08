@@ -1,16 +1,22 @@
 {
   "manifest_version": 3,
   "name": "Meety – Meet Freeform Video Canvas",
-  "version": "3.4",
+  "version": "0.0.0",
   "description": "Collects all Google Meet video streams into a freeform canvas with smart Auto-Layout and stacked multi-screenshare support.",
+  "icons": {
+    "48": "icons/icon-48.png",
+    "96": "icons/icon-96.png",
+    "128": "icons/icon-128.png"
+  },
   "content_scripts": [
     {
       "matches": ["https://meet.google.com/*"],
-      "js": ["vendor/interact.min.js", "meety.js"],
+      "js": ["content.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     }
   ],
+  "minimum_chrome_version": "111",
   "browser_specific_settings": {
     "gecko": {
       "id": "{ab06391c-15c0-4241-aa88-b44c3d91f381}",
