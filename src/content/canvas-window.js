@@ -64,6 +64,7 @@ export class CanvasWindow {
         this.restoreButton = doc.getElementById('restore-btn');
         this.autoLayoutButton = doc.getElementById('auto-layout-btn');
         this.themeButton = doc.getElementById('theme-btn');
+        this.fullscreenButton = doc.getElementById('fullscreen-btn');
         this.#setTheme(this.theme);
 
         // Clicking any tile, also an older screenshare peeking out, brings it to the front.
@@ -104,6 +105,17 @@ export class CanvasWindow {
         this.themeButton.addEventListener('click', () => {
             this.#setTheme(this.theme === 'dark' ? 'light' : 'dark');
             saveTheme(this.theme);
+        });
+        this.fullscreenButton.hidden = !doc.fullscreenEnabled;
+        this.fullscreenButton.addEventListener('click', () => {
+            if (doc.fullscreenElement) doc.exitFullscreen();
+            else doc.documentElement.requestFullscreen().catch(() => {});
+        });
+        // Also fires when the user leaves fullscreen with Esc.
+        doc.addEventListener('fullscreenchange', () => {
+            const active = Boolean(doc.fullscreenElement);
+            this.fullscreenButton.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
+            this.fullscreenButton.classList.toggle('is-active', active);
         });
 
         this.timer = setInterval(() => this.sync(), POLL_INTERVAL_MS);
