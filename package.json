@@ -1,0 +1,15 @@
+{
+  "name": "meety",
+  "version": "3.4.0",
+  "private": true,
+  "scripts": {
+    "start": "web-ext run --source-dir extension --start-url https://meet.google.com",
+    "start:chrome": "web-ext run --source-dir extension --target chromium --start-url https://meet.google.com",
+    "lint": "web-ext lint --source-dir extension",
+    "build": "web-ext build --source-dir extension --artifacts-dir dist --overwrite-dest",
+    "sign": "web-ext sign --source-dir extension --artifacts-dir dist --channel unlisted"
+  },
+  "devDependencies": {
+    "web-ext": "^8.0.0"
+  }
+}
