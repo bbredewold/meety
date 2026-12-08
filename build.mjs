@@ -23,7 +23,7 @@ const context = await esbuild.context({
     bundle: true,
     // An IIFE keeps everything out of the Meet page's global scope.
     format: 'iife',
-    target: ['firefox128', 'chrome111'],
+    target: ['firefox140', 'chrome111'],
     loader: { '.html': 'text', '.css': 'text' },
     // Unminified, so store reviewers can read the shipped code.
     minify: false,

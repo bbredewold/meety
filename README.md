@@ -17,7 +17,7 @@ The extension is built into `dist/extension` and is never committed.
 
 1. Bump `version` in `package.json`. It's copied into the manifest at build time.
 2. `npm run package` creates a zip in `dist/artifacts`, e.g. for the Chrome Web Store.
-3. `WEB_EXT_API_KEY=… WEB_EXT_API_SECRET=… npm run sign` signs an unlisted `.xpi` on addons.mozilla.org.
+3. `npm run sign` signs an unlisted `.xpi` on addons.mozilla.org. It reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored.
 
 The shipped code is bundled but not minified. If AMO asks for the source, upload this repository.
 

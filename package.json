@@ -1,6 +1,6 @@
 {
   "name": "meety",
-  "version": "3.4.0",
+  "version": "3.4.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "dev:chrome": "node build.mjs && (node build.mjs --watch & web-ext run --target chromium)",
     "lint": "node build.mjs && web-ext lint",
     "package": "node build.mjs && web-ext build --overwrite-dest",
-    "sign": "node build.mjs && web-ext sign"
+    "sign": "node build.mjs && node --env-file=.env node_modules/web-ext/bin/web-ext.js sign"
   },
   "dependencies": {
     "interactjs": "1.10.27"
