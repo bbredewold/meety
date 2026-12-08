@@ -22,6 +22,8 @@ export class Tile {
             srcObject: stream.mediaStream,
         });
         if (stream.isSelf) this.video.style.transform = 'scaleX(-1)';
+        // Cameras crop to fill the tile; screenshares fit, so no slide content is cut off.
+        this.video.style.objectFit = stream.isScreenShare ? 'contain' : 'cover';
         this.video.play().catch(() => {});
 
         const fitButton = button(doc, 'Crop / Fit', () => {
