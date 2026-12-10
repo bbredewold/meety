@@ -2,6 +2,8 @@
 
 Browser extension that collects all Google Meet video streams into a freeform popout canvas, with auto-layout and stacked screenshares.
 
+![The Meety canvas: a screenshare on the stage, with four cameras in the sidebar](docs/screenshot.png)
+
 To install it, see the website: https://bbredewold.github.io/meety/ (it also holds the privacy policy).
 
 ## Development
