@@ -6,6 +6,11 @@
           "version": "3.5.1",
           "update_link": "https://github.com/bbredewold/meety/releases/download/v3.5.1/meety-3.5.1.xpi",
           "update_hash": "sha256:c6c465939c1daae814be04fc745fe0563e5d659bc4ff5f574199e62344751a49"
+        },
+        {
+          "version": "3.6.0",
+          "update_link": "https://github.com/bbredewold/meety/releases/download/v3.6.0/meety-3.6.0.xpi",
+          "update_hash": "sha256:064412b9d9586ee50a23b27ddc85b88262d31e445c271dcb9e02c33618638f4c"
         }
       ]
     }
