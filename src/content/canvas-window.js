@@ -1,7 +1,7 @@
 import canvasHtml from './canvas.html';
 import { CAMERA_ACCENTS, GRID_PADDING, POLL_INTERVAL_MS, SCREEN_ACCENT, SCREEN_PEEK_OFFSET } from './config.js';
 import { bindTileInteractions } from './interactions.js';
-import { gridLayout, stageLayout } from './layout.js';
+import { denormalizeRect, gridLayout, stageLayout } from './layout.js';
 import { findMeetStreams } from './meet-streams.js';
 import { loadTheme, saveTheme, withTheme } from './theme.js';
 import { Tile } from './tile.js';
@@ -17,11 +17,16 @@ const WINDOW_FEATURES = 'width=1280,height=800,menubar=no,toolbar=no,location=no
  * build the canvas DOM from here.
  */
 export class CanvasWindow {
-    /** @type {Map<string, Tile>} trackId → tile */
+    /** @type {Map<string, Tile>} stream key → tile */
     tiles = new Map();
     /** @type {WeakMap<Element, Tile>} */
     tilesByElement = new WeakMap();
-    hiddenTrackIds = new Set();
+    /** Stream keys of hidden tiles. Kept when someone leaves, so they come back hidden. */
+    hiddenKeys = new Set();
+    /** @type {Map<string, { norm: object | null, accent: string }>} where tiles were when their stream went away */
+    departed = new Map();
+    /** Counts every camera tile ever added, so each new person gets the next accent colour. */
+    cameraCount = 0;
     autoLayout = true;
     topZIndex = 10;
     closed = false;
@@ -87,7 +92,7 @@ export class CanvasWindow {
         });
 
         this.restoreButton.addEventListener('click', () => {
-            this.hiddenTrackIds.clear();
+            this.hiddenKeys.clear();
             this.sync();
         });
         this.autoLayoutButton.addEventListener('click', () => {
@@ -125,7 +130,8 @@ export class CanvasWindow {
     #dispose() {
         clearInterval(this.timer);
         this.tiles.clear();
-        this.hiddenTrackIds.clear();
+        this.hiddenKeys.clear();
+        this.departed.clear();
         this.closed = true;
     }
 
@@ -137,30 +143,36 @@ export class CanvasWindow {
         }
 
         let layoutChanged = false;
-        const liveTrackIds = new Set();
+        const liveKeys = new Set();
+        const seenTrackIds = new Set();
 
         for (const stream of findMeetStreams()) {
-            liveTrackIds.add(stream.trackId);
+            // Meet can show one track in two places; that's still one tile.
+            if (seenTrackIds.has(stream.trackId)) continue;
+            seenTrackIds.add(stream.trackId);
+            // Two different streams with the same key (rare): the second gets its own tile.
+            if (liveKeys.has(stream.key)) stream.key = `${stream.key}#${stream.trackId}`;
+            liveKeys.add(stream.key);
 
-            let tile = this.tiles.get(stream.trackId);
+            let tile = this.tiles.get(stream.key);
             if (!tile) {
                 tile = this.#addTile(stream);
                 layoutChanged = true;
             }
             if (tile.update(stream)) layoutChanged = true;
 
-            const hidden = this.hiddenTrackIds.has(stream.trackId);
+            const hidden = this.hiddenKeys.has(stream.key);
             if (tile.hidden !== hidden) {
                 tile.hidden = hidden;
                 layoutChanged = true;
             }
         }
 
-        for (const [trackId, tile] of this.tiles) {
-            if (liveTrackIds.has(trackId)) continue;
+        for (const [key, tile] of this.tiles) {
+            if (liveKeys.has(key)) continue;
+            this.departed.set(key, { norm: tile.norm, accent: tile.accent });
             tile.el.remove();
-            this.tiles.delete(trackId);
-            this.hiddenTrackIds.delete(trackId);
+            this.tiles.delete(key);
             layoutChanged = true;
         }
 
@@ -169,25 +181,32 @@ export class CanvasWindow {
     }
 
     #addTile(stream) {
-        const accent = stream.isScreenShare ? SCREEN_ACCENT : CAMERA_ACCENTS[this.tiles.size % CAMERA_ACCENTS.length];
+        const returning = this.departed.get(stream.key);
+        this.departed.delete(stream.key);
+
+        const accent =
+            returning?.accent ??
+            (stream.isScreenShare ? SCREEN_ACCENT : CAMERA_ACCENTS[this.cameraCount++ % CAMERA_ACCENTS.length]);
         const tile = new Tile(this.win.document, stream, {
             accent,
             onHide: () => {
-                this.hiddenTrackIds.add(stream.trackId);
+                this.hiddenKeys.add(tile.stream.key);
                 this.sync();
             },
         });
 
         this.canvas.append(tile.el);
         this.#bringToFront(tile);
+        // Someone who reconnects goes back to where they were.
+        if (returning?.norm) tile.place(denormalizeRect(returning.norm, this.#canvasSize));
         tile.rememberPosition(this.#canvasSize);
-        this.tiles.set(stream.trackId, tile);
+        this.tiles.set(stream.key, tile);
         this.tilesByElement.set(tile.el, tile);
         return tile;
     }
 
     #renderToolbar() {
-        const hiddenCount = this.hiddenTrackIds.size;
+        const hiddenCount = this.#tilesList.filter((tile) => tile.hidden).length;
         this.restoreButton.hidden = hiddenCount === 0;
         this.restoreButton.textContent = `Show hidden (${hiddenCount})`;
 
@@ -215,8 +234,12 @@ export class CanvasWindow {
         return { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
     }
 
+    get #tilesList() {
+        return [...this.tiles.values()];
+    }
+
     get #visibleTiles() {
-        return [...this.tiles.values()].filter((tile) => !tile.hidden);
+        return this.#tilesList.filter((tile) => !tile.hidden);
     }
 
     /** Stage layout while someone is sharing a screen, grid otherwise. */

@@ -14,6 +14,7 @@ export class Tile {
      */
     constructor(doc, stream, { accent, onHide }) {
         this.stream = stream;
+        this.accent = accent;
 
         this.video = Object.assign(doc.createElement('video'), {
             autoplay: true,
@@ -91,6 +92,7 @@ export class Tile {
         const ratioChanged = Math.abs(this.stream.ratio - stream.ratio) > 0.02;
         this.stream = {
             ...this.stream,
+            trackId: stream.trackId,
             mediaStream: stream.mediaStream,
             name: stream.name,
             ratio: ratioChanged ? stream.ratio : this.stream.ratio,

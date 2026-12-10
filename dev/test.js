@@ -4,28 +4,51 @@
 const NAMES = ['Noor de Vries', 'Daan Bakker', 'Sanne Jansen', 'Milan Visser', 'Fleur Smit', 'Lars Mulder', 'Eva de Boer'];
 const COLORS = ['#a880eb', '#70bfa3', '#f8bd5e', '#4286f5', '#ff6d3d', '#f5dadb'];
 const FPS = 24;
+/** How long a reconnecting participant is gone: longer than Meety's poll interval. */
+const RECONNECT_GAP_MS = 2500;
 
 const feedsEl = document.getElementById('feeds');
-/** @type {{ el: HTMLElement, stop: () => void }[]} */
+/**
+ * @typedef {{ stream: MediaStream, stop?: () => void }} Source
+ * @type {{ el: HTMLElement, video: HTMLVideoElement, source: Source, makeSource: () => Promise<Source> | Source }[]}
+ */
 const feeds = [];
 let count = 0;
 
-function addFeed(el, stream, stop) {
+/** makeSource is called again on a reconnect, which gives the feed a new track. */
+async function addFeed(name, makeSource) {
+    // Taken before the await, so feeds added in a row each get their own id.
+    const participantId = String(++count);
+    const source = await makeSource();
+    const el = participantElement(participantId, name, source.stream);
     feedsEl.append(el);
-    feeds.push({
-        el,
-        stop: () => {
-            stop?.();
-            stream.getTracks().forEach((track) => track.stop());
-            el.remove();
-        },
-    });
+    feeds.push({ el, video: el.querySelector('video'), source, makeSource });
 }
 
-function participantElement(name, stream) {
+function stopSource(source) {
+    source.stop?.();
+    source.stream.getTracks().forEach((track) => track.stop());
+}
+
+function removeFeed(feed) {
+    stopSource(feed.source);
+    feed.el.remove();
+}
+
+/** Like a dropped connection in Meet: the video goes away, then returns with a new track in the same tile. */
+function reconnectFeed(feed) {
+    stopSource(feed.source);
+    feed.video.srcObject = null;
+    setTimeout(async () => {
+        feed.source = await feed.makeSource();
+        feed.video.srcObject = feed.source.stream;
+    }, RECONNECT_GAP_MS);
+}
+
+function participantElement(participantId, name, stream) {
     const el = document.createElement('div');
     el.className = 'participant';
-    el.dataset.participantId = String(++count);
+    el.dataset.participantId = participantId;
 
     const video = Object.assign(document.createElement('video'), { autoplay: true, muted: true, playsInline: true, srcObject: stream });
     const label = document.createElement('div');
@@ -113,8 +136,8 @@ function label(ctx, w, h, text, t) {
 
 function addCamera(width, height) {
     const name = NAMES[count % NAMES.length];
-    const { stream, stop } = fakeStream(width, height, drawCamera(name, COLORS[count % COLORS.length]));
-    addFeed(participantElement(name, stream), stream, stop);
+    const draw = drawCamera(name, COLORS[count % COLORS.length]);
+    addFeed(name, () => fakeStream(width, height, draw));
 }
 
 document.getElementById('add-camera').addEventListener('click', () => addCamera(640, 360));
@@ -123,23 +146,28 @@ document.getElementById('add-portrait').addEventListener('click', () => addCamer
 document.getElementById('add-screen').addEventListener('click', () => {
     // Meety spots screenshares by name hints such as "presenting".
     const name = `${NAMES[count % NAMES.length]} is presenting`;
-    const { stream, stop } = fakeStream(1440, 900, drawScreen(name));
-    addFeed(participantElement(name, stream), stream, stop);
+    const draw = drawScreen(name);
+    addFeed(name, () => fakeStream(1440, 900, draw));
 });
 
 document.getElementById('add-webcam').addEventListener('click', async () => {
     try {
         // A real camera track has a deviceId, which is how Meety detects self-view.
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        addFeed(participantElement('You', stream), stream);
+        await addFeed('You', async () => ({ stream: await navigator.mediaDevices.getUserMedia({ video: true }) }));
     } catch (error) {
         console.warn('Webcam not available:', error);
     }
 });
 
-document.getElementById('remove-last').addEventListener('click', () => feeds.pop()?.stop());
+document.getElementById('reconnect-first').addEventListener('click', () => {
+    if (feeds[0]) reconnectFeed(feeds[0]);
+});
+document.getElementById('remove-last').addEventListener('click', () => {
+    const feed = feeds.pop();
+    if (feed) removeFeed(feed);
+});
 document.getElementById('remove-all').addEventListener('click', () => {
-    while (feeds.length) feeds.pop().stop();
+    while (feeds.length) removeFeed(feeds.pop());
 });
 
 // Start with a small call.
