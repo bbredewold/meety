@@ -30,20 +30,21 @@ Work on `main` as usual. When a feature is ready:
    - checks that you're on `main`, have no uncommitted changes, are at the new tag, and that no GitHub release exists for it yet;
    - lints the build;
    - signs an unlisted `.xpi` on addons.mozilla.org (`npm run sign`);
+   - adds the new version to `docs/updates.json` and commits that;
    - pushes `main` with the tag;
    - packages the zip for the Chrome Web Store (`npm run package`);
    - creates a **draft** GitHub release with the `.xpi` attached and notes drafted from the commit subjects since the previous tag.
 
    It stops at the first failing step. Fix the cause and run it again: a version that is already signed isn't signed again.
 4. Upload the zip from `dist/artifacts` in the Chrome Web Store developer dashboard. Every version is reviewed again.
-5. Rewrite the draft release notes for users (`gh release view vX.Y.Z --web`) and publish the release. The Firefox button on the site links to the latest published release.
+5. Rewrite the draft release notes for users (`gh release view vX.Y.Z --web`) and publish the release soon. `updates.json` already offers the version to Firefox, but its download link only works once the release is published. The Firefox button on the site links to the latest published release.
 6. Optional: describe new features on the site, `docs/index.html`, which GitHub Pages serves from `main`.
 
 Signing reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored. The GitHub release needs the GitHub CLI, logged in with `gh auth login`. AMO signs each version number only once, so lint and test before `npm version`.
 
 When a change adds permissions or touches data in a new way, also update the privacy policy on the site and the permission justifications in both stores.
 
-Firefox users who installed the `.xpi` don't get updates automatically: they install the new `.xpi` from the release. Chrome updates by itself.
+Firefox updates installed copies by itself: the manifest's `update_url` points to `docs/updates.json` on the website, which lists each version with its download link on the GitHub release and the file's SHA-256. `update_url` is only allowed because the add-on is unlisted; a listed add-on would have to drop it. That's also why `web-ext lint` runs with `selfHosted`. Chrome updates through the Web Store.
 
 The shipped code is bundled but not minified. If AMO asks for the source, upload this repository.
 
@@ -67,7 +68,7 @@ src/
     └── config.js
 dev/                       # the test page (npm run test-page)
 scripts/release.mjs        # npm run release
-docs/                      # the website, served by GitHub Pages
+docs/                      # the website, served by GitHub Pages, and updates.json for Firefox
 build.mjs                  # esbuild build into dist/extension
 web-ext-config.mjs         # web-ext settings: source dir, artifacts dir, unlisted signing
 ```

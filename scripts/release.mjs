@@ -1,5 +1,6 @@
 // Releases the version that `npm version` just set:
-//   lint → sign for Firefox → push with tags → package for Chrome → draft GitHub release
+//   lint → sign for Firefox → add it to updates.json → push with tags
+//   → package for Chrome → draft GitHub release
 //
 // Usage: npm version patch|minor|major && npm run release
 //
@@ -7,10 +8,14 @@
 // steps that are already done (a signed .xpi, a pushed tag) are skipped.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 
 const ARTIFACTS_DIR = 'dist/artifacts';
 const SITE_URL = 'https://bbredewold.github.io/meety/';
+const REPO_URL = 'https://github.com/bbredewold/meety';
+/** Firefox checks this file for new versions, see browser_specific_settings.gecko.update_url. */
+const UPDATES_FILE = 'docs/updates.json';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const tag = `v${version}`;
@@ -62,6 +67,27 @@ function changesSincePreviousTag() {
         .filter((subject) => subject && !/^v?\d+\.\d+\.\d+$/.test(subject));
 }
 
+/** Lists the signed .xpi in updates.json and commits that, so installed copies update. */
+function addToUpdatesFile(xpi) {
+    const updates = JSON.parse(readFileSync(UPDATES_FILE, 'utf8'));
+    const { id } = JSON.parse(readFileSync('src/manifest.json', 'utf8')).browser_specific_settings.gecko;
+    const entries = updates.addons[id].updates;
+
+    if (entries.some((entry) => entry.version === version)) {
+        step(`Adding ${version} to ${UPDATES_FILE}: skipped, already listed`);
+        return;
+    }
+    step(`Adding ${version} to ${UPDATES_FILE}`);
+    const xpiName = xpi.split('/').at(-1);
+    entries.push({
+        version,
+        update_link: `${REPO_URL}/releases/download/${tag}/${xpiName}`,
+        update_hash: `sha256:${createHash('sha256').update(readFileSync(xpi)).digest('hex')}`,
+    });
+    writeFileSync(UPDATES_FILE, `${JSON.stringify(updates, null, 2)}\n`);
+    run('git', ['commit', '--quiet', '-m', `Offer ${version} to Firefox through updates.json`, '--', UPDATES_FILE]);
+}
+
 function releaseNotes(xpiName) {
     const changes = changesSincePreviousTag();
     return `## What's new
@@ -72,7 +98,9 @@ ${changes.length ? changes.map((subject) => `- ${subject}`).join('\n') : '- …'
 
 **Firefox:** download \`${xpiName}\` below, then open it in Firefox or drag it into a Firefox window and confirm. The file is signed by Mozilla, so it installs in regular Firefox (version 140 or later).
 
-**Chrome:** install it from the Chrome Web Store. Chrome updates it automatically.
+Firefox installs new versions by itself from then on, as does Chrome.
+
+**Chrome:** install it from the Chrome Web Store.
 
 Then join a call on meet.google.com and click **Pop Out Canvas** at the top of the page. If nothing opens, allow popups for meet.google.com.
 
@@ -87,8 +115,10 @@ if (read('git', ['status', '--porcelain', '--untracked-files=no'])) fail('There 
 if (!succeeds('git', ['rev-parse', '--verify', '--quiet', `refs/tags/${tag}`])) {
     fail(`Tag ${tag} does not exist. Run npm version patch|minor|major first.`);
 }
-if (read('git', ['rev-parse', `${tag}^{commit}`]) !== read('git', ['rev-parse', 'HEAD'])) {
-    fail(`HEAD is not at ${tag}. Releases are made from the commit that npm version created.`);
+// A re-run may find the updates.json commit from the first run on top of the tag, nothing else.
+const changedSinceTag = read('git', ['diff', '--name-only', tag, 'HEAD']).split('\n').filter(Boolean);
+if (changedSinceTag.some((file) => file !== UPDATES_FILE)) {
+    fail(`HEAD has changes since ${tag}. Releases are made from the commit that npm version created.`);
 }
 if (succeeds('gh', ['release', 'view', tag])) fail(`GitHub release ${tag} already exists.`);
 
@@ -105,6 +135,8 @@ if (xpi) {
     xpi = findArtifact('xpi');
     if (!xpi) fail(`npm run sign finished, but no .xpi for ${version} is in ${ARTIFACTS_DIR}.`);
 }
+
+addToUpdatesFile(xpi);
 
 step('Pushing main and the tag');
 run('git', ['push', '--follow-tags', 'origin', 'main']);
@@ -123,7 +155,9 @@ console.log(`
 
 Still to do by hand:
   1. Upload ${zip} in the Chrome Web Store developer dashboard.
-  2. Edit the draft release notes into user-facing text, then publish:
+  2. Edit the draft release notes into user-facing text, then publish them soon:
      gh release view ${tag} --web
+     updates.json already offers ${version} to Firefox, but the download only
+     works once the release is published.
   3. Optional: describe new features on the site (docs/index.html).
 `);

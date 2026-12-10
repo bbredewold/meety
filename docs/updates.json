@@ -1,0 +1,13 @@
+{
+  "addons": {
+    "{ab06391c-15c0-4241-aa88-b44c3d91f381}": {
+      "updates": [
+        {
+          "version": "3.5.1",
+          "update_link": "https://github.com/bbredewold/meety/releases/download/v3.5.1/meety-3.5.1.xpi",
+          "update_hash": "sha256:c6c465939c1daae814be04fc745fe0563e5d659bc4ff5f574199e62344751a49"
+        }
+      ]
+    }
+  }
+}

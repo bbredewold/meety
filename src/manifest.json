@@ -25,6 +25,7 @@
     "gecko": {
       "id": "{ab06391c-15c0-4241-aa88-b44c3d91f381}",
       "strict_min_version": "140.0",
+      "update_url": "https://bbredewold.github.io/meety/updates.json",
       "data_collection_permissions": {
         "required": [
           "none"
