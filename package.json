@@ -10,6 +10,7 @@
     "lint": "node build.mjs && web-ext lint",
     "package": "node build.mjs && web-ext build --overwrite-dest",
     "sign": "node build.mjs && node --env-file=.env node_modules/web-ext/bin/web-ext.js sign",
+    "release": "node scripts/release.mjs",
     "test-page": "node build.mjs && (node build.mjs --watch & node dev/serve.mjs)"
   },
   "dependencies": {

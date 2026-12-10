@@ -18,9 +18,28 @@ The extension is built into `dist/extension` and is never committed.
 
 ## Release
 
-1. Bump `version` in `package.json`. It's copied into the manifest at build time.
-2. `npm run package` creates a zip in `dist/artifacts`, e.g. for the Chrome Web Store.
-3. `npm run sign` signs an unlisted `.xpi` on addons.mozilla.org. It reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored.
+Work on `main` as usual. When a feature is ready:
+
+1. Test it in both browsers (`npm run dev`, `npm run dev:chrome`) and commit.
+2. `npm version patch` (or `minor` for a new feature, `major` for breaking changes). This sets `version` in `package.json`, which is copied into the manifest at build time, and creates a commit and a `vX.Y.Z` tag.
+3. `npm run release` does the rest that can be automated:
+   - checks that you're on `main`, have no uncommitted changes, are at the new tag, and that no GitHub release exists for it yet;
+   - lints the build;
+   - signs an unlisted `.xpi` on addons.mozilla.org (`npm run sign`);
+   - pushes `main` with the tag;
+   - packages the zip for the Chrome Web Store (`npm run package`);
+   - creates a **draft** GitHub release with the `.xpi` attached and notes drafted from the commit subjects since the previous tag.
+
+   It stops at the first failing step. Fix the cause and run it again: a version that is already signed isn't signed again.
+4. Upload the zip from `dist/artifacts` in the Chrome Web Store developer dashboard. Every version is reviewed again.
+5. Rewrite the draft release notes for users (`gh release view vX.Y.Z --web`) and publish the release. The Firefox button on the site links to the latest published release.
+6. Optional: describe new features on the site, `docs/index.html`, which GitHub Pages serves from `main`.
+
+Signing reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored. AMO signs each version number only once, so lint and test before `npm version`.
+
+When a change adds permissions or touches data in a new way, also update the privacy policy on the site and the permission justifications in both stores.
+
+Firefox users who installed the `.xpi` don't get updates automatically: they install the new `.xpi` from the release. Chrome updates by itself.
 
 The shipped code is bundled but not minified. If AMO asks for the source, upload this repository.
 
