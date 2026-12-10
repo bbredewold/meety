@@ -2,6 +2,8 @@
 
 Browser extension that collects all Google Meet video streams into a freeform popout canvas, with auto-layout and stacked screenshares.
 
+To install it, see the website: https://bbredewold.github.io/meety/ (it also holds the privacy policy).
+
 ## Development
 
 ```sh
@@ -35,7 +37,7 @@ Work on `main` as usual. When a feature is ready:
 5. Rewrite the draft release notes for users (`gh release view vX.Y.Z --web`) and publish the release. The Firefox button on the site links to the latest published release.
 6. Optional: describe new features on the site, `docs/index.html`, which GitHub Pages serves from `main`.
 
-Signing reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored. AMO signs each version number only once, so lint and test before `npm version`.
+Signing reads `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET` from `.env`, which is gitignored. The GitHub release needs the GitHub CLI, logged in with `gh auth login`. AMO signs each version number only once, so lint and test before `npm version`.
 
 When a change adds permissions or touches data in a new way, also update the privacy policy on the site and the permission justifications in both stores.
 
@@ -52,13 +54,20 @@ src/
 └── content/               # content script, bundled into content.js
     ├── main.js            # entry: mounts the button on the Meet page
     ├── popout-button.js   # the "Pop Out Canvas" button on the Meet page
+    ├── popout-button.css
     ├── meet-streams.js    # reads and classifies Meet's <video> streams
     ├── canvas-window.js   # the popout window: syncs streams to tiles, toolbar, layouts
     ├── tile.js            # one video card
     ├── interactions.js    # drag and resize (interact.js)
     ├── layout.js          # pure layout math: grid, stage + sidebar, rescaling
+    ├── theme.js           # light/dark theme, remembered in Meet's localStorage
     ├── canvas.html        # popout window markup and styles
     └── config.js
+dev/                       # the test page (npm run test-page)
+scripts/release.mjs        # npm run release
+docs/                      # the website, served by GitHub Pages
+build.mjs                  # esbuild build into dist/extension
+web-ext-config.mjs         # web-ext settings: source dir, artifacts dir, unlisted signing
 ```
 
 ## Why the content script runs in the page's world
