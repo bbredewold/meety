@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meety – Freeform canvas for Google Meet</title>
+<meta name="description" content="Meety puts every video stream of your Google Meet call in a separate window you can arrange freely. Free browser extension for Firefox and Chrome.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+    :root {
+        color-scheme: light;
+        --bg: #f4ede2;
+        --bg-dot: #c9c1b4;
+        --card: #ffffff;
+        --ink: #1f2225;
+        --shadow: #000000;
+        --text: #1f2225;
+        --muted: #5c6478;
+        --violet: #a880eb;
+        --mint: #70bfa3;
+        --amber: #f8bd5e;
+        --cobalt: #4286f5;
+        --coral: #ff6d3d;
+        --on-accent: #1f2225;
+        --video: #1f2225;
+    }
+    @media (prefers-color-scheme: dark) {
+        :root {
+            color-scheme: dark;
+            --bg: #141312;
+            --bg-dot: #2a2825;
+            --card: #1e1d1b;
+            --ink: #cfc9bf;
+            --shadow: #3a3733;
+            --text: #f5f2ee;
+            --muted: #b8b2a8;
+            --violet: #9b72eb;
+            --mint: #47a885;
+            --amber: #f5a645;
+            --cobalt: #2f7cf6;
+            --coral: #f25c3b;
+            --on-accent: #141312;
+            --video: #0d0c0c;
+        }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+        background: var(--bg);
+        background-image: radial-gradient(var(--bg-dot) 1.25px, transparent 1.25px);
+        background-size: 24px 24px;
+        color: var(--text);
+        font: 16px/1.6 "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px; }
+
+    a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--cobalt); }
+
+    .card {
+        background: var(--card);
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        box-shadow: 5px 5px 0 var(--shadow);
+    }
+
+    /* Header */
+    header { padding: 24px 0; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; text-decoration: none; }
+    .brand img { width: 36px; height: 36px; }
+    nav { display: flex; gap: 18px; font-weight: 600; font-size: 14px; }
+
+    /* Hero */
+    .hero { padding-top: 40px; padding-bottom: 56px; }
+    .hero h1 {
+        font-size: clamp(34px, 6vw, 56px);
+        line-height: 1.08;
+        letter-spacing: -1.5px;
+        max-width: 14ch;
+    }
+    .hero h1 mark {
+        background: var(--amber);
+        color: var(--on-accent);
+        padding: 0 8px;
+        border-radius: 8px;
+        box-decoration-break: clone;
+        -webkit-box-decoration-break: clone;
+    }
+    .hero p { margin-top: 18px; max-width: 54ch; font-size: 18px; color: var(--muted); }
+
+    .buttons { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 28px; }
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        font-weight: 700;
+        font-size: 15px;
+        text-decoration: none;
+        color: var(--on-accent);
+        transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--shadow); }
+    .btn:active { transform: translate(1px, 1px); box-shadow: 1px 1px 0 var(--shadow); }
+    .btn-firefox { background: var(--coral); }
+    .btn-chrome { background: var(--mint); }
+    .btn[aria-disabled="true"] { background: var(--card); color: var(--muted); pointer-events: none; box-shadow: none; }
+
+    /* Canvas mock-up */
+    .mock { margin-top: 48px; padding: 14px; aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+    .mock .tile {
+        position: absolute;
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        background: var(--video);
+        box-shadow: 4px 4px 0 var(--t, var(--violet));
+        overflow: hidden;
+    }
+    /* A head and shoulders, so a tile reads as a camera. */
+    .mock .tile::before,
+    .mock .tile::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        border-radius: 50%;
+        background: var(--t, var(--violet));
+        opacity: 0.85;
+    }
+    .mock .tile::before { top: 22%; height: 34%; aspect-ratio: 1; }
+    .mock .tile::after { bottom: -30%; width: 46%; height: 52%; }
+    .mock .screen { background: #f4ede2; }
+    .mock .screen::before, .mock .screen::after { display: none; }
+    .mock .screen .bars { position: absolute; inset: 22% 10% 12%; display: flex; align-items: flex-end; gap: 6%; }
+    .mock .screen .bars span { flex: 1; border-radius: 3px 3px 0 0; }
+    .mock .screen .title { position: absolute; top: 9%; left: 10%; width: 36%; height: 7%; background: #1f2225; border-radius: 3px; }
+    .mock .name {
+        position: absolute;
+        left: 6px;
+        bottom: 6px;
+        z-index: 1;
+        padding: 1px 7px;
+        font-size: 10px;
+        font-weight: 700;
+        background: var(--card);
+        color: var(--text);
+        border: 1.5px solid var(--ink);
+        border-radius: 6px;
+        white-space: nowrap;
+    }
+    .mock .toolbar {
+        position: absolute;
+        left: 50%;
+        bottom: 10px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 5px;
+        padding: 4px 8px;
+        background: var(--card);
+        border: 2px solid var(--ink);
+        border-radius: 9px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        font-size: 10px;
+        font-weight: 700;
+        white-space: nowrap;
+        z-index: 2;
+    }
+    .mock .toolbar span { padding: 1px 7px; border: 1.5px solid var(--ink); border-radius: 6px; }
+    .mock .toolbar .on { background: var(--mint); color: var(--on-accent); }
+    @media (max-width: 560px) {
+        .mock .name, .mock .toolbar { display: none; }
+    }
+
+    /* Sections */
+    section { padding: 40px 0; }
+    h2 { font-size: 28px; letter-spacing: -0.5px; margin-bottom: 20px; }
+    h3 { font-size: 18px; margin-bottom: 6px; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
+    .feature { padding: 20px; }
+    .feature::before {
+        content: '';
+        display: block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--t);
+        border: 2px solid var(--ink);
+        margin-bottom: 12px;
+    }
+    .feature p { color: var(--muted); font-size: 15px; }
+
+    .steps { padding: 24px 24px 24px 48px; }
+    .steps li + li { margin-top: 10px; }
+    .note { margin-top: 16px; color: var(--muted); font-size: 15px; }
+
+    .privacy { padding: 28px; }
+    .privacy h3 { margin-top: 22px; }
+    .privacy p, .privacy li { color: var(--muted); }
+    .privacy ul { padding-left: 22px; margin-top: 6px; }
+    .privacy .updated { font-size: 14px; }
+    .privacy .summary {
+        margin-top: 14px;
+        padding: 12px 16px;
+        background: var(--mint);
+        color: var(--on-accent);
+        border: 2px solid var(--ink);
+        border-radius: 10px;
+        font-weight: 600;
+    }
+
+    code {
+        font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace;
+        padding: 1px 5px;
+        border: 1px solid var(--bg-dot);
+        border-radius: 5px;
+    }
+
+    footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+</style>
+</head>
+<body>
+    <header>
+        <div class="wrap">
+            <a class="brand" href="#"><img src="icon.svg" alt=""> Meety</a>
+            <nav>
+                <a href="#install">Install</a>
+                <a href="#privacy">Privacy</a>
+                <a href="https://github.com/bbredewold/meety">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="wrap hero">
+            <h1>Your Google Meet call, <mark>arranged your way</mark></h1>
+            <p>Meety puts every camera and screenshare of your Meet call in a separate window. Drag, resize and hide tiles as you like, or let Auto-Layout do it for you.</p>
+            <div class="buttons">
+                <a class="btn btn-firefox" href="https://github.com/bbredewold/meety/releases/latest">Get it for Firefox</a>
+                <!-- Replace with the Chrome Web Store link and remove aria-disabled once the listing is live. -->
+                <a class="btn btn-chrome" aria-disabled="true">Chrome: coming soon</a>
+            </div>
+
+            <div class="mock card" role="img" aria-label="The Meety canvas: a screenshare on the stage with three cameras in a sidebar.">
+                <div class="tile screen" style="--t: var(--cobalt); left: 2%; top: 4%; width: 68%; height: 78%;">
+                    <div class="title"></div>
+                    <div class="bars">
+                        <span style="height: 55%; background: #a880eb"></span>
+                        <span style="height: 80%; background: #70bfa3"></span>
+                        <span style="height: 40%; background: #f8bd5e"></span>
+                        <span style="height: 95%; background: #4286f5"></span>
+                        <span style="height: 65%; background: #ff6d3d"></span>
+                    </div>
+                    <span class="name">Noor is presenting</span>
+                </div>
+                <div class="tile" style="--t: var(--violet); left: 73%; top: 4%; width: 25%; height: 24%;"><span class="name">Daan</span></div>
+                <div class="tile" style="--t: var(--mint); left: 73%; top: 31%; width: 25%; height: 24%;"><span class="name">Sanne</span></div>
+                <div class="tile" style="--t: var(--amber); left: 73%; top: 58%; width: 25%; height: 24%;"><span class="name">Milan</span></div>
+                <div class="toolbar">
+                    <span class="on">Auto-Layout: ON</span><span>Grid</span><span>Stage + Side</span><span>Fullscreen</span>
+                </div>
+            </div>
+        </div>
+
+        <section>
+            <div class="wrap">
+                <h2>What it does</h2>
+                <div class="features">
+                    <div class="feature card" style="--t: var(--violet)">
+                        <h3>Freeform canvas</h3>
+                        <p>Every participant becomes a tile you can drag and resize anywhere. Put the canvas on a second screen and keep Meet on the first.</p>
+                    </div>
+                    <div class="feature card" style="--t: var(--mint)">
+                        <h3>Auto-Layout</h3>
+                        <p>A tidy grid for conversations. As soon as someone shares their screen, it switches to a large stage with the cameras alongside.</p>
+                    </div>
+                    <div class="feature card" style="--t: var(--cobalt)">
+                        <h3>Stacked screenshares</h3>
+                        <p>Several people presenting at once? The newest screenshare is on top, older ones peek out behind it. Click one to bring it forward.</p>
+                    </div>
+                    <div class="feature card" style="--t: var(--amber)">
+                        <h3>Hide, crop and fit</h3>
+                        <p>Hide tiles you don't need and bring them back with one click. Crop cameras to fill their tile, or fit them to see the whole picture.</p>
+                    </div>
+                    <div class="feature card" style="--t: var(--coral)">
+                        <h3>Fullscreen</h3>
+                        <p>Make the canvas fill a whole monitor, without browser chrome getting in the way.</p>
+                    </div>
+                    <div class="feature card" style="--t: var(--violet)">
+                        <h3>Light and dark</h3>
+                        <p>Follows your system theme, and you can switch with one click.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="install">
+            <div class="wrap">
+                <h2>Install and use</h2>
+                <ol class="steps card">
+                    <li><strong>Firefox:</strong> download the <code>.xpi</code> file from the <a href="https://github.com/bbredewold/meety/releases/latest">latest release</a>. Open it with Firefox, or drag it into a Firefox window, and confirm.</li>
+                    <li><strong>Chrome:</strong> the Chrome Web Store listing is on its way.</li>
+                    <li>Join a call on <code>meet.google.com</code>. A <strong>Pop Out Canvas</strong> button appears at the top of the page.</li>
+                    <li>Click it. If your browser blocks the popup, allow popups for <code>meet.google.com</code> and click again.</li>
+                </ol>
+                <p class="note">Meety only shows video that Meet already receives. Your Meet call keeps working as normal in its own tab.</p>
+            </div>
+        </section>
+
+        <section id="privacy">
+            <div class="wrap">
+                <h2>Privacy policy</h2>
+                <div class="privacy card">
+                    <p class="updated">Last updated: 10 December 2026</p>
+                    <p class="summary">Meety does not collect, share or send any data. Everything happens in your own browser.</p>
+
+                    <h3>What Meety accesses</h3>
+                    <p>Meety only runs on <code>meet.google.com</code>. There it reads the video streams and participant names that Google Meet already shows in your browser, so it can display them in the canvas window. This information is only used on screen, for the duration of the call. It is never recorded, saved or sent anywhere.</p>
+
+                    <h3>What Meety stores</h3>
+                    <p>One setting: whether you chose the light or dark theme. It is kept in your browser's local storage for <code>meet.google.com</code>, under the key <code>meety-theme</code>, and never leaves your device. Clearing the site data for Meet removes it.</p>
+
+                    <h3>What Meety does not do</h3>
+                    <ul>
+                        <li>It makes no network requests and contacts no servers, including our own.</li>
+                        <li>It has no analytics, tracking, advertising or third-party code.</li>
+                        <li>It does not record audio or video, and does not access your microphone or camera itself.</li>
+                        <li>It does not sell, share or transfer any data, because it has none.</li>
+                        <li>It requests no browser permissions beyond running on <code>meet.google.com</code>.</li>
+                    </ul>
+
+                    <h3>Changes</h3>
+                    <p>If this policy changes, the new version is published on this page with a new date. The source code is public on <a href="https://github.com/bbredewold/meety">GitHub</a>, so you can check what the extension does.</p>
+
+                    <h3>Contact</h3>
+                    <p>Questions about privacy? Open an issue on <a href="https://github.com/bbredewold/meety/issues">GitHub</a>.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="wrap">
+            <span>Meety is not affiliated with or endorsed by Google. Google Meet is a trademark of Google LLC.</span>
+            <a href="https://github.com/bbredewold/meety">Source on GitHub</a>
+        </div>
+    </footer>
+</body>
+</html>
