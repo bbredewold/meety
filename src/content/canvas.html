@@ -102,7 +102,62 @@
         opacity: 1;
         box-shadow: 5px 5px 0 var(--accent-violet);
     }
+    /* In fullscreen the toolbar slides away until the mouse nears the bottom edge. */
+    .is-fullscreen:not(.help-open) #toolbar:not(.is-revealed) {
+        opacity: 0;
+        transform: translate(-50%, 24px);
+        pointer-events: none;
+    }
+    .help-open #toolbar { opacity: 1; }
     .controls { display: flex; align-items: center; gap: 6px; }
+    #help-btn { width: 24px; padding: 3px 0; }
+
+    /* Help panel, above the toolbar */
+    #help {
+        position: fixed;
+        bottom: 64px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(560px, calc(100vw - 32px));
+        max-height: calc(100vh - 96px);
+        overflow-y: auto;
+        background: var(--bg-card);
+        color: var(--text-primary);
+        border: 2px solid var(--border-ink);
+        border-radius: 12px;
+        box-shadow: 5px 5px 0 var(--accent-violet);
+        padding: 16px 20px 18px;
+        font-size: 13px;
+        line-height: 1.5;
+        z-index: 1000000;
+    }
+    #help h2 { font-size: 15px; margin-bottom: 4px; }
+    #help h3 {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: var(--text-muted);
+        margin: 14px 0 6px;
+    }
+    #help dl { display: grid; grid-template-columns: 150px 1fr; gap: 5px 14px; }
+    #help dt { font-weight: 700; white-space: nowrap; }
+    #help dd { color: var(--text-muted); }
+    #help .close {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+    }
+    kbd {
+        display: inline-block;
+        min-width: 20px;
+        padding: 0 5px;
+        border: 1.5px solid var(--border-ink);
+        border-radius: 5px;
+        box-shadow: 1px 1px 0 var(--shadow-hard);
+        background: var(--bg-button);
+        font: 700 11px/18px ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-align: center;
+    }
 
     .btn {
         background: var(--bg-button);
@@ -163,7 +218,14 @@
         border-color: var(--tile-accent, var(--accent-coral));
         box-shadow: 8px 8px 0 var(--tile-accent, var(--accent-coral));
     }
+    /* Zooming scales this frame from its top-left corner; the tile clips it. */
+    .tile-frame {
+        position: absolute;
+        inset: 0;
+        transform-origin: 0 0;
+    }
     video {
+        display: block;
         width: 100%;
         height: 100%;
         object-fit: contain;
@@ -240,12 +302,51 @@
         <span id="status">0 streams</span>
         <div class="controls">
             <button id="restore-btn" class="btn" type="button" hidden>Show hidden (0)</button>
-            <button id="auto-layout-btn" class="btn is-active" type="button">Auto-Layout: ON</button>
-            <button id="auto-grid-btn" class="btn" type="button">Grid</button>
-            <button id="stage-layout-btn" class="btn" type="button">Stage + Side</button>
+            <button id="auto-layout-btn" class="btn is-active" type="button" title="Shortcut: A">Auto-Layout: ON</button>
+            <button id="auto-grid-btn" class="btn" type="button" title="Shortcut: G">Grid</button>
+            <button id="stage-layout-btn" class="btn" type="button" title="Shortcut: S">Stage + Side</button>
             <button id="theme-btn" class="btn" type="button">Light mode</button>
-            <button id="fullscreen-btn" class="btn" type="button">Fullscreen</button>
+            <button id="fullscreen-btn" class="btn" type="button" title="Shortcut: F">Fullscreen</button>
+            <button id="help-btn" class="btn" type="button" title="Buttons and shortcuts (?)" aria-expanded="false" aria-controls="help">?</button>
         </div>
     </div>
+    <section id="help" hidden aria-labelledby="help-title">
+        <button class="btn close" type="button" aria-label="Close">✕</button>
+        <h2 id="help-title">How Meety works</h2>
+        <p>Every camera and screenshare in your Meet call is a tile on this canvas. Your call keeps running in the Meet tab.</p>
+
+        <h3>Toolbar</h3>
+        <dl>
+            <dt>Auto-Layout <kbd>A</kbd></dt>
+            <dd>Arranges the tiles for you: a grid, or a stage with the cameras alongside while someone shares their screen. Moving a tile by hand turns it off.</dd>
+            <dt>Grid <kbd>G</kbd></dt>
+            <dd>Puts all tiles in a grid once.</dd>
+            <dt>Stage + Side <kbd>S</kbd></dt>
+            <dd>Puts screenshares (or the first tile) large on the stage, and the rest in a column.</dd>
+            <dt>Show hidden</dt>
+            <dd>Brings back the tiles you hid. Only shown when something is hidden.</dd>
+            <dt>Light / Dark mode</dt>
+            <dd>Switches the theme. Meety remembers your choice.</dd>
+            <dt>Fullscreen <kbd>F</kbd></dt>
+            <dd>Fills the screen with the canvas. The toolbar then hides until you move the mouse to the bottom edge.</dd>
+        </dl>
+
+        <h3>Tiles</h3>
+        <dl>
+            <dt>Drag</dt>
+            <dd>Moves a tile. Drag an edge or corner to resize it; hold Shift to change its shape.</dd>
+            <dt>Double-click <kbd>M</kbd></dt>
+            <dd>Makes the tile fill the canvas. Double-click again, or press <kbd>Esc</kbd>, to put it back.</dd>
+            <dt>Pinch or <kbd>Ctrl</kbd> + scroll</dt>
+            <dd>Zooms into the video, towards the mouse pointer. Scroll to look around while zoomed in.</dd>
+            <dt>Reset zoom <kbd>0</kbd></dt>
+            <dd>Shows the whole video again.</dd>
+            <dt>Crop / Fit</dt>
+            <dd>Crop fills the tile and cuts off the edges; Fit shows the whole picture.</dd>
+            <dt>Hide <kbd>H</kbd></dt>
+            <dd>Removes the tile from the canvas, also if the person reconnects, until you click Show hidden.</dd>
+        </dl>
+        <p style="margin-top: 12px; color: var(--text-muted)">The tile buttons appear when you point at a tile. Keyboard shortcuts for tiles work on the tile under the mouse. Press <kbd>?</kbd> to open or close this help.</p>
+    </section>
 </body>
 </html>

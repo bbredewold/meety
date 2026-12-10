@@ -1,5 +1,12 @@
 import canvasHtml from './canvas.html';
-import { CAMERA_ACCENTS, GRID_PADDING, POLL_INTERVAL_MS, SCREEN_ACCENT, SCREEN_PEEK_OFFSET } from './config.js';
+import {
+    CAMERA_ACCENTS,
+    GRID_PADDING,
+    POLL_INTERVAL_MS,
+    SCREEN_ACCENT,
+    SCREEN_PEEK_OFFSET,
+    TOOLBAR_REVEAL_DISTANCE,
+} from './config.js';
 import { bindTileInteractions } from './interactions.js';
 import { denormalizeRect, gridLayout, stageLayout } from './layout.js';
 import { findMeetStreams } from './meet-streams.js';
@@ -28,6 +35,8 @@ export class CanvasWindow {
     /** Counts every camera tile ever added, so each new person gets the next accent colour. */
     cameraCount = 0;
     autoLayout = true;
+    /** @type {Tile | null} the tile that fills the canvas after a double-click */
+    maximized = null;
     topZIndex = 10;
     closed = false;
 
@@ -70,10 +79,17 @@ export class CanvasWindow {
         this.autoLayoutButton = doc.getElementById('auto-layout-btn');
         this.themeButton = doc.getElementById('theme-btn');
         this.fullscreenButton = doc.getElementById('fullscreen-btn');
+        this.helpButton = doc.getElementById('help-btn');
+        this.help = doc.getElementById('help');
         this.#setTheme(this.theme);
+
+        this.helpButton.addEventListener('click', () => this.#setHelpOpen(this.help.hidden));
+        this.help.querySelector('.close').addEventListener('click', () => this.#setHelpOpen(false));
 
         // Clicking any tile, also an older screenshare peeking out, brings it to the front.
         doc.addEventListener('mousedown', (event) => {
+            // A click anywhere outside the help closes it.
+            if (!this.help.hidden && !event.target.closest('#help, #help-btn')) this.#setHelpOpen(false);
             const tile = this.tilesByElement.get(event.target.closest('.tile'));
             if (tile) this.#bringToFront(tile);
         });
@@ -82,46 +98,79 @@ export class CanvasWindow {
             onStart: (tile) => {
                 this.#bringToFront(tile);
                 this.#setAutoLayout(false); // arranging by hand pauses Auto-Layout
+                // A maximised tile that you move or resize stays as you leave it.
+                if (tile === this.maximized) this.#forgetMaximized();
             },
             onEnd: (tile) => tile.rememberPosition(this.#canvasSize),
         });
 
+        // Double-click a tile to fill the canvas with it, and again to put it back.
+        doc.addEventListener('dblclick', (event) => {
+            if (event.target.closest('button')) return;
+            const tile = this.tilesByElement.get(event.target.closest('.tile'));
+            if (tile) this.#toggleMaximized(tile);
+        });
+
+        // Pinch, or Ctrl/Cmd + scroll, zooms into a video; scrolling pans it while zoomed.
+        doc.addEventListener(
+            'wheel',
+            (event) => {
+                const tile = this.tilesByElement.get(event.target.closest('.tile'));
+                if (!tile) return;
+                // Firefox reports mouse wheel steps in lines, not pixels.
+                const unit = event.deltaMode === 1 ? 16 : 1;
+                if (event.ctrlKey || event.metaKey) {
+                    const box = tile.el.getBoundingClientRect();
+                    const delta = Math.max(-50, Math.min(50, event.deltaY * unit));
+                    tile.zoomBy(Math.exp(-delta * 0.01), {
+                        x: (event.clientX - box.left) / box.width,
+                        y: (event.clientY - box.top) / box.height,
+                    });
+                } else if (tile.isZoomed) {
+                    tile.panBy(event.deltaX * unit, event.deltaY * unit);
+                } else {
+                    return;
+                }
+                event.preventDefault(); // no page zoom or scroll
+            },
+            { passive: false },
+        );
+
+        doc.addEventListener('keydown', (event) => this.#onKey(event));
+
         this.win.addEventListener('resize', () => {
             if (this.autoLayout) this.#applyAutoLayout();
             else this.#rescaleTiles();
+            this.#fitMaximized();
         });
 
         this.restoreButton.addEventListener('click', () => {
             this.hiddenKeys.clear();
             this.sync();
         });
-        this.autoLayoutButton.addEventListener('click', () => {
-            this.#setAutoLayout(!this.autoLayout);
-            if (this.autoLayout) this.#applyAutoLayout();
-        });
-        doc.getElementById('auto-grid-btn').addEventListener('click', () => {
-            this.#setAutoLayout(false);
-            this.#applyGrid();
-        });
-        doc.getElementById('stage-layout-btn').addEventListener('click', () => {
-            this.#setAutoLayout(false);
-            this.#applyStage();
-        });
+        this.autoLayoutButton.addEventListener('click', () => this.#toggleAutoLayout());
+        doc.getElementById('auto-grid-btn').addEventListener('click', () => this.#arrange('grid'));
+        doc.getElementById('stage-layout-btn').addEventListener('click', () => this.#arrange('stage'));
         this.themeButton.addEventListener('click', () => {
             this.#setTheme(this.theme === 'dark' ? 'light' : 'dark');
             saveTheme(this.theme);
         });
         this.fullscreenButton.hidden = !doc.fullscreenEnabled;
-        this.fullscreenButton.addEventListener('click', () => {
-            if (doc.fullscreenElement) doc.exitFullscreen();
-            else doc.documentElement.requestFullscreen().catch(() => {});
-        });
+        this.fullscreenButton.addEventListener('click', () => this.#toggleFullscreen());
         // Also fires when the user leaves fullscreen with Esc.
         doc.addEventListener('fullscreenchange', () => {
             const active = Boolean(doc.fullscreenElement);
             this.fullscreenButton.textContent = active ? 'Exit fullscreen' : 'Fullscreen';
             this.fullscreenButton.classList.toggle('is-active', active);
+            doc.documentElement.classList.toggle('is-fullscreen', active);
         });
+
+        // In fullscreen the toolbar hides until the mouse comes near the bottom edge.
+        const toolbar = doc.getElementById('toolbar');
+        doc.addEventListener('mousemove', (event) => {
+            toolbar.classList.toggle('is-revealed', event.clientY > this.win.innerHeight - TOOLBAR_REVEAL_DISTANCE);
+        });
+        doc.documentElement.addEventListener('mouseleave', () => toolbar.classList.remove('is-revealed'));
 
         this.timer = setInterval(() => this.sync(), POLL_INTERVAL_MS);
         this.sync();
@@ -162,6 +211,7 @@ export class CanvasWindow {
             if (tile.update(stream)) layoutChanged = true;
 
             const hidden = this.hiddenKeys.has(stream.key);
+            if (hidden && tile === this.maximized) this.#toggleMaximized(tile);
             if (tile.hidden !== hidden) {
                 tile.hidden = hidden;
                 layoutChanged = true;
@@ -170,6 +220,7 @@ export class CanvasWindow {
 
         for (const [key, tile] of this.tiles) {
             if (liveKeys.has(key)) continue;
+            if (tile === this.maximized) this.#toggleMaximized(tile);
             this.departed.set(key, { norm: tile.norm, accent: tile.accent });
             tile.el.remove();
             this.tiles.delete(key);
@@ -189,10 +240,7 @@ export class CanvasWindow {
             (stream.isScreenShare ? SCREEN_ACCENT : CAMERA_ACCENTS[this.cameraCount++ % CAMERA_ACCENTS.length]);
         const tile = new Tile(this.win.document, stream, {
             accent,
-            onHide: () => {
-                this.hiddenKeys.add(tile.stream.key);
-                this.sync();
-            },
+            onHide: () => this.#hide(tile),
         });
 
         this.canvas.append(tile.el);
@@ -203,6 +251,95 @@ export class CanvasWindow {
         this.tiles.set(stream.key, tile);
         this.tilesByElement.set(tile.el, tile);
         return tile;
+    }
+
+    #onKey(event) {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
+        if (event.key === '?') {
+            event.preventDefault();
+            this.#setHelpOpen(this.help.hidden);
+            return;
+        }
+        if (!this.help.hidden && event.key === 'Escape') {
+            event.preventDefault();
+            this.#setHelpOpen(false);
+            return;
+        }
+        const hovered = this.tilesByElement.get(this.win.document.querySelector('.tile:hover'));
+        const actions = {
+            a: () => this.#toggleAutoLayout(),
+            g: () => this.#arrange('grid'),
+            s: () => this.#arrange('stage'),
+            f: () => this.#toggleFullscreen(),
+            h: () => hovered && this.#hide(hovered),
+            m: () => hovered && this.#toggleMaximized(hovered),
+            0: () => hovered?.resetZoom(),
+            Escape: () => this.maximized && this.#toggleMaximized(this.maximized),
+        };
+        const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+        if (!action) return;
+        event.preventDefault();
+        action();
+    }
+
+    #setHelpOpen(open) {
+        this.help.hidden = !open;
+        this.helpButton.setAttribute('aria-expanded', String(open));
+        this.helpButton.classList.toggle('is-active', open);
+        this.win.document.documentElement.classList.toggle('help-open', open);
+    }
+
+    #hide(tile) {
+        this.hiddenKeys.add(tile.stream.key);
+        this.sync();
+    }
+
+    #toggleAutoLayout() {
+        this.#setAutoLayout(!this.autoLayout);
+        if (this.autoLayout) this.#applyAutoLayout();
+    }
+
+    /** @param {'grid' | 'stage'} layout */
+    #arrange(layout) {
+        this.#setAutoLayout(false);
+        if (layout === 'grid') this.#applyGrid();
+        else this.#applyStage();
+    }
+
+    #toggleFullscreen() {
+        const doc = this.win.document;
+        if (!doc.fullscreenEnabled) return;
+        if (doc.fullscreenElement) doc.exitFullscreen();
+        else doc.documentElement.requestFullscreen().catch(() => {});
+    }
+
+    #toggleMaximized(tile) {
+        if (this.maximized === tile) {
+            tile.place(tile.restoreRect);
+            this.#forgetMaximized();
+            tile.rememberPosition(this.#canvasSize);
+            return;
+        }
+        if (this.maximized) this.#toggleMaximized(this.maximized);
+        tile.restoreRect = tile.rect;
+        this.maximized = tile;
+        this.#bringToFront(tile);
+        this.#fitMaximized();
+    }
+
+    #forgetMaximized() {
+        if (this.maximized) this.maximized.restoreRect = null;
+        this.maximized = null;
+    }
+
+    #fitMaximized() {
+        const { width, height } = this.#canvasSize;
+        this.maximized?.place({
+            left: GRID_PADDING,
+            top: GRID_PADDING,
+            width: width - 2 * GRID_PADDING,
+            height: height - 2 * GRID_PADDING,
+        });
     }
 
     #renderToolbar() {
@@ -279,15 +416,23 @@ export class CanvasWindow {
     #placeTiles(tiles, rects, { bringToFront = false } = {}) {
         const size = this.#canvasSize;
         tiles.forEach((tile, i) => {
+            if (tile === this.maximized) {
+                // It keeps filling the canvas, and goes to this spot when it's put back.
+                tile.restoreRect = rects[i];
+                return;
+            }
             tile.place(rects[i]);
             if (bringToFront) this.#bringToFront(tile);
             tile.rememberPosition(size);
         });
+        if (this.maximized) this.#bringToFront(this.maximized);
     }
 
     #rescaleTiles() {
         const size = this.#canvasSize;
         if (!size.width || !size.height) return;
-        for (const tile of this.tiles.values()) tile.rescaleTo(size);
+        for (const tile of this.tiles.values()) {
+            if (tile !== this.maximized) tile.rescaleTo(size);
+        }
     }
 }
